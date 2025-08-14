@@ -1,0 +1,490 @@
+import React, { useMemo, useState } from "react";
+
+
+
+export default function GoogleFormStyleSite() {
+  const [step, setStep] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string | null>>({});
+
+  
+  const sections = useMemo(
+    () => [
+      {
+        id: "about",
+        title: "Event Registration",
+        description:
+          "Fill out the details below to register. Fields marked * are required.",
+        questions: [
+          {
+            id: "fullName",
+            label: "Full Name",
+            type: "text",
+            required: true,
+            placeholder: "Enter your full name",
+          },
+          {
+            id: "email",
+            label: "Email",
+            type: "email",
+            required: true,
+            placeholder: "you@example.com",
+          },
+          {
+            id: "phone",
+            label: "Phone Number",
+            type: "tel",
+            required: false,
+            placeholder: "+91 98765 43210",
+          },
+          {
+            id: "attendance",
+            label: "Will you attend in person or online?",
+            type: "radio",
+            required: true,
+            options: ["In person", "Online"],
+          },
+          {
+            id: "date",
+            label: "Preferred date",
+            type: "date",
+            required: true,
+          },
+        ],
+      },
+      {
+        id: "preferences",
+        title: "Preferences",
+        description: "Tell us a little more so we can tailor your experience.",
+        questions: [
+          {
+            id: "track",
+            label: "Choose your track",
+            type: "select",
+            required: true,
+            options: [
+              "Beginner",
+              "Intermediate",
+              "Advanced",
+              "Leadership / Management",
+            ],
+          },
+          {
+            id: "topics",
+            label: "Topics you’re interested in (select all that apply)",
+            type: "checkbox",
+            required: true,
+            options: [
+              "AI & Machine Learning",
+              "Web Development",
+              "Data Science",
+              "Cloud & DevOps",
+              "UI/UX & Design",
+            ],
+          },
+          {
+            id: "rating",
+            label: "How excited are you? (1 = low, 5 = high)",
+            type: "range",
+            min: 1,
+            max: 5,
+            required: false,
+          },
+        ],
+      },
+      {
+        id: "feedback",
+        title: "Additional Details",
+        description: "Anything else we should know?",
+        questions: [
+          {
+            id: "tshirt",
+            label: "T‑shirt size",
+            type: "radio",
+            required: false,
+            options: ["XS", "S", "M", "L", "XL"],
+          },
+          {
+            id: "diet",
+            label: "Dietary preferences",
+            type: "text",
+            required: false,
+            placeholder: "Vegetarian / Vegan / No preference …",
+          },
+          {
+            id: "notes",
+            label: "Questions or comments",
+            type: "textarea",
+            required: false,
+            placeholder: "Tell us anything else…",
+            maxLength: 500,
+          },
+          {
+            id: "agree",
+            label: "I agree to the terms and conditions",
+            type: "checkbox-single",
+            required: true,
+          },
+        ],
+      },
+    ],
+    []
+  );
+
+  const initialState = useMemo(() => {
+    const state: Record<string, any> = {};
+    sections.forEach((sec) => {
+      sec.questions.forEach((q) => {
+        if (q.type === "checkbox") state[q.id] = [];
+        else if (q.type === "checkbox-single") state[q.id] = false;
+        else state[q.id] = "";
+      });
+    });
+    return state;
+  }, [sections]);
+
+  const [data, setData] = useState<Record<string, any>>(initialState);
+
+  const totalSteps = sections.length;
+  const progress = Math.round(((step + 1) / totalSteps) * 100);
+
+  function validateStep(currentStep = step) {
+    const sec = sections[currentStep];
+    const stepErrors: Record<string, string | null> = {};
+
+    sec.questions.forEach((q) => {
+      if (!q.required) return;
+
+      const v = data[q.id];
+      if (q.type === "checkbox") {
+        if (!Array.isArray(v) || v.length === 0) {
+          stepErrors[q.id] = "Please select at least one option.";
+        }
+      } else if (q.type === "checkbox-single") {
+        if (!v) stepErrors[q.id] = "You must agree to continue.";
+      } else if (q.type === "email") {
+        if (typeof v !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+          stepErrors[q.id] = "Enter a valid email address.";
+        }
+      } else if (q.type === "tel") {
+        if (typeof v !== "string" || v.trim().length < 7) {
+          stepErrors[q.id] = "Enter a valid phone number.";
+        }
+      } else if (q.type === "range") {
+        // range rarely required; skip
+      } else {
+        if (v === null || v === undefined || String(v).trim() === "") {
+          stepErrors[q.id] = "This field is required.";
+        }
+      }
+    });
+
+    setErrors(stepErrors);
+    return Object.keys(stepErrors).length === 0;
+  }
+
+  function next() {
+    if (!validateStep()) return;
+    setStep((s) => Math.min(s + 1, totalSteps - 1));
+  }
+
+  function back() {
+    setErrors({});
+    setStep((s) => Math.max(s - 1, 0));
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validateStep(totalSteps - 1)) return;
+
+    try {
+      setSubmitting(true);
+      await new Promise((r) => setTimeout(r, 900));
+      console.log("Form submission payload:", data);
+      setSubmitted(true);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (submitted) {
+    return (
+      <main className="min-h-screen bg-gray-100 flex items-start justify-center py-12 px-4">
+        <div className="w-full max-w-2xl">
+          <Header />
+          <div className="bg-white rounded-2xl shadow p-8 mt-4">
+            <h2 className="text-2xl font-semibold mb-2">Response recorded</h2>
+            <p className="text-gray-600 mb-6">
+              Thank you! Your registration has been received. We\'ve saved your
+              details. You can close this window now.
+            </p>
+            <button
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition"
+              onClick={() => {
+                setSubmitted(false);
+                setData(initialState);
+                setStep(0);
+              }}
+            >
+              Submit another response
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const current = sections[step];
+
+  return (
+    <main className="min-h-screen bg-gray-100 flex items-start justify-center py-12 px-4">
+      <div className="w-full max-w-2xl">
+        <Header />
+
+        {/* Progress */}
+        <div className="bg-white rounded-2xl shadow overflow-hidden mt-4">
+          <div className="h-2 bg-gray-200">
+            <div
+              className="h-2 bg-indigo-600 transition-all"
+              style={{ width: `${progress}%` }}
+              aria-hidden
+            />
+          </div>
+
+          {/* Section Card */}
+          <form onSubmit={onSubmit} className="p-6 sm:p-8">
+            <h2 className="text-2xl font-semibold tracking-tight">{current.title}</h2>
+            {current.description && (
+              <p className="text-gray-600 mt-1">{current.description}</p>
+            )}
+
+            <div className="mt-6 space-y-6">
+              {current.questions.map((q) => (
+                <Question
+                  key={q.id}
+                  q={q}
+                  value={data[q.id]}
+                  error={errors[q.id] || null}
+                  onChange={(v) => setData((d) => ({ ...d, [q.id]: v }))}
+                />
+              ))}
+            </div>
+
+            {/* Navigation */}
+            <div className="mt-8 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={back}
+                className={`px-4 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 transition ${
+                  step === 0 ? "opacity-50 cursor-not-allowed" : ""
+                }`}
+                disabled={step === 0}
+              >
+                Back
+              </button>
+
+              {step < totalSteps - 1 ? (
+                <button
+                  type="button"
+                  onClick={next}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition"
+                >
+                  Next
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60 transition"
+                >
+                  {submitting ? "Submitting…" : "Submit"}
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+
+        {/* Footer */}
+        <p className="text-center text-sm text-gray-500 mt-4">
+          This site is a demo inspired by Google Forms. Customize the questions in
+          the code to match your needs.
+        </p>
+      </div>
+    </main>
+  );
+}
+
+function Header() {
+  return (
+    <div className="relative overflow-hidden rounded-2xl shadow">
+      <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 p-10">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white drop-shadow">
+          Registration Form
+        </h1>
+        <p className="text-white/90 mt-2 max-w-2xl">
+          A clean, Google-Forms-style multi-step form you can host anywhere.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Question({ q, value, error, onChange }: {
+  q: any;
+  value: any;
+  error: string | null;
+  onChange: (v: any) => void;
+}) {
+  const requiredStar = q.required ? (
+    <span aria-hidden className="text-pink-600">*</span>
+  ) : null;
+
+  return (
+    <div className="">
+      <label htmlFor={q.id} className="block text-base font-medium text-gray-900">
+        {q.label} {requiredStar}
+      </label>
+      {q.description && (
+        <p className="text-sm text-gray-500">{q.description}</p>
+      )}
+
+      <div className="mt-2">
+        {q.type === "text" || q.type === "email" || q.type === "tel" ? (
+          <input
+            id={q.id}
+            type={q.type}
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            placeholder={q.placeholder}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        ) : q.type === "textarea" ? (
+          <Textarea q={q} value={value} onChange={onChange} />
+        ) : q.type === "radio" ? (
+          <div className="space-y-2">
+            {q.options.map((opt: string) => (
+              <label key={opt} className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="radio"
+                  name={q.id}
+                  value={opt}
+                  checked={value === opt}
+                  onChange={(e) => onChange(e.target.value)}
+                  className="h-4 w-4"
+                />
+                <span className="text-gray-800">{opt}</span>
+              </label>
+            ))}
+          </div>
+        ) : q.type === "checkbox" ? (
+          <div className="space-y-2">
+            {q.options.map((opt: string) => {
+              const checked = Array.isArray(value) && value.includes(opt);
+              return (
+                <label key={opt} className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name={`${q.id}[]`}
+                    value={opt}
+                    checked={checked}
+                    onChange={(e) => {
+                      const isChecked = e.target.checked;
+                      onChange(
+                        isChecked
+                          ? [...(value || []), opt]
+                          : (value || []).filter((v: string) => v !== opt)
+                      );
+                    }}
+                    className="h-4 w-4"
+                  />
+                  <span className="text-gray-800">{opt}</span>
+                </label>
+              );
+            })}
+          </div>
+        ) : q.type === "checkbox-single" ? (
+          <label className="flex items-center gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              id={q.id}
+              checked={!!value}
+              onChange={(e) => onChange(e.target.checked)}
+              className="h-4 w-4"
+            />
+            <span className="text-gray-800">{q.label}</span>
+          </label>
+        ) : q.type === "select" ? (
+          <select
+            id={q.id}
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          >
+            <option value="" disabled>
+              -- Select an option --
+            </option>
+            {q.options.map((opt: string) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+        ) : q.type === "date" ? (
+          <input
+            id={q.id}
+            type="date"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        ) : q.type === "range" ? (
+          <div>
+            <input
+              id={q.id}
+              type="range"
+              min={q.min ?? 0}
+              max={q.max ?? 100}
+              value={value || q.min || 0}
+              onChange={(e) => onChange(Number(e.target.value))}
+              className="w-full"
+            />
+            <div className="text-sm text-gray-600 mt-1">{value || q.min || 0}</div>
+          </div>
+        ) : (
+          <input
+            id={q.id}
+            type="text"
+            className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )}
+      </div>
+
+      {q.maxLength && (
+        <div className="mt-1 text-sm text-gray-500">
+          {String(value || "").length}/{q.maxLength}
+        </div>
+      )}
+
+      {error && <p className="mt-1 text-sm text-pink-600">{error}</p>}
+    </div>
+  );
+}
+
+function Textarea({ q, value, onChange }: any) {
+  return (
+    <div>
+      <textarea
+        id={q.id}
+        rows={q.rows || 4}
+        className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+        placeholder={q.placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={q.maxLength}
+      />
+    </div>
+  );
+}
